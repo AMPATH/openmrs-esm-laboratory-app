@@ -16,16 +16,18 @@ export function createLabResultObservation(
   concept: LabOrderConcept,
   values: LabResultFormValues,
   order: Order,
+  obsDatetime: string = new Date().toISOString(),
 ): Record<string, unknown> | null {
   const observation = {
     concept: { uuid: concept.uuid },
     order: { uuid: order.uuid },
     status: 'PRELIMINARY',
+    obsDatetime,
   };
 
   if (isPanel(concept)) {
     const groupMembers = concept.setMembers
-      .map((member) => createLabResultObservation(member, values, order))
+      .map((member) => createLabResultObservation(member, values, order, obsDatetime))
       .filter((member): member is Record<string, unknown> => member !== null);
     return groupMembers.length ? { ...observation, groupMembers } : null;
   }

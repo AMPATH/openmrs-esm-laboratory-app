@@ -6,6 +6,7 @@ import { type Order } from '@openmrs/esm-framework';
 import styles from './actions.scss';
 import { type Config } from '../../config-schema';
 import { mutate } from 'swr';
+import { HIV_TEST_SET_CONCEPT_UUID } from '../../lab-results/hiv-lab-results.utils';
 
 interface AddLabRequestResultsActionProps {
   order: Order;
@@ -23,7 +24,9 @@ const AddLabRequestResultsAction: React.FC<AddLabRequestResultsActionProps> = ({
 
   const launchTestResultsWorkspace = () => {
     launchWorkspace2(
-      'lab-app-test-results-form-workspace',
+      order.concept.uuid === HIV_TEST_SET_CONCEPT_UUID
+        ? 'lab-app-hiv-results-form-workspace'
+        : 'lab-app-test-results-form-workspace',
       {
         patient: order.patient,
         order,

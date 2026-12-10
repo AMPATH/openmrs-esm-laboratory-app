@@ -17,3 +17,26 @@
   padding: 16px;
   margin-top: 16px;
 }
+
+.previousResults {
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.previousOrder + .previousOrder {
+  border-top: 1px solid #e0e0e0;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.previousOrderHeading {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.previousOrderResults {
+  max-height: 30vh;
+  overflow: auto;
+}

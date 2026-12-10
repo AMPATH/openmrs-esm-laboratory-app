@@ -30,6 +30,11 @@ export const labResultsFormWorkspace = getAsyncLifecycle(
   options,
 );
 
+export const hivLabResultsWorkspace = getAsyncLifecycle(
+  () => import('./lab-results/hiv-lab-results.workspace'),
+  options,
+);
+
 // Modals
 
 export const pickupLabRequestModal = getAsyncLifecycle(

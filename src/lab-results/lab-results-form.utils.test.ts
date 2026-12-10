@@ -33,20 +33,23 @@ it('builds nested panel observations and retains zero-valued results', () => {
     ],
   } as LabOrderConcept;
 
-  expect(createLabResultObservation(concept, { 'ph-uuid': 0 }, order)).toEqual({
+  expect(createLabResultObservation(concept, { 'ph-uuid': 0 }, order, '2026-12-09T13:20:00.188Z')).toEqual({
     concept: { uuid: 'urinalysis-uuid' },
     order: { uuid: 'order-uuid' },
     status: 'PRELIMINARY',
+    obsDatetime: '2026-12-09T13:20:00.188Z',
     groupMembers: [
       {
         concept: { uuid: 'macroscopy-uuid' },
         order: { uuid: 'order-uuid' },
         status: 'PRELIMINARY',
+        obsDatetime: '2026-12-09T13:20:00.188Z',
         groupMembers: [
           {
             concept: { uuid: 'ph-uuid' },
             order: { uuid: 'order-uuid' },
             status: 'PRELIMINARY',
+            obsDatetime: '2026-12-09T13:20:00.188Z',
             value: 0,
           },
         ],

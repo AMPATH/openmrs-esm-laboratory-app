@@ -121,6 +121,8 @@ export interface Observation {
   groupMembers?: Array<Observation>;
   value: ObservationValue;
   interpretation?: string;
+  formFieldNamespace?: string;
+  formFieldPath?: string;
   location: OpenmrsResource;
   order: Order;
   status: string;
