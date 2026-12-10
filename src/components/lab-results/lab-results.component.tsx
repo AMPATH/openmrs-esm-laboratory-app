@@ -72,7 +72,7 @@ const LabResults: React.FC<LabResultsProps> = ({ order, patientUuid: patientUuid
     if (!concept || !Array.isArray(testResultObs) || testResultObs.length === 0) return [];
 
     return testResultObs.flatMap((rootObservation) =>
-      flattenLabResultRows(concept, rootObservation).map(({ id, concept: resultConcept, observation }) => {
+      flattenLabResultRows(concept, rootObservation).map(({ id, concept: resultConcept, observation, testLabel }) => {
         const ranges = getEffectiveRanges(resultConcept, referenceRanges);
         let result: { value: string; interpretation: OBSERVATION_INTERPRETATION } | React.ReactNode;
         if (isLoadingResult) {
@@ -86,7 +86,7 @@ const LabResults: React.FC<LabResultsProps> = ({ order, patientUuid: patientUuid
 
         return {
           id,
-          testType: resultConcept.display || '--',
+          testType: testLabel ? `${testLabel}: ${resultConcept.display || '--'}` : resultConcept.display || '--',
           result,
           normalRange: <ReferenceRangeDisplay ranges={ranges} />,
         };

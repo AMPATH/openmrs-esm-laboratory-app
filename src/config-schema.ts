@@ -71,11 +71,11 @@ export const configSchema = {
   enableHivAutoRetest: {
     _type: Type.Boolean,
     _default: true,
-    _description: 'Automatically reorder configured HIV tests after a positive initial result is approved.',
+    _description: 'Allow users to order configured HIV retests when result criteria are met.',
   },
   hivAutoRetestConceptUuids: {
     _type: Type.Array,
-    _default: ['a8999dfe-1350-11df-a1f1-0026b9348838'],
+    _default: ['35a77c7e-7014-44b2-932d-d68615359238', 'a8999dfe-1350-11df-a1f1-0026b9348838'],
     _description: 'Concept UUIDs eligible for automatic HIV retesting. Configure per environment.',
     _elements: { _type: Type.String },
   },
@@ -83,6 +83,12 @@ export const configSchema = {
     _type: Type.String,
     _default: 'a896f3a6-1350-11df-a1f1-0026b9348838',
     _description: 'UUID of the coded answer representing a positive HIV result. Configure per environment.',
+  },
+  hivInconclusiveAnswerUuid: {
+    _type: Type.String,
+    _default: 'a89a7ae4-1350-11df-a1f1-0026b9348838',
+    _description:
+      'UUID of the coded answer representing an inconclusive HIV result (for example INDETERMINATE). Configure per environment.',
   },
   filterByCurrentLocation: {
     _type: Type.Boolean,
@@ -109,6 +115,36 @@ export const configSchema = {
     _default: ['MPESA', 'CASH'],
     _description: 'Payment modes that require bill generation before picking an order',
   },
+  hivTestSetConceptUuid: {
+    _type: Type.String,
+    _default: '35a77c7e-7014-44b2-932d-d68615359238',
+    _description: 'UUID of the HIV Test Set panel/orderable concept.',
+  },
+  hivTestGroupConceptUuid: {
+    _type: Type.String,
+    _default: '4544eade-0f9a-45c4-9425-8fa495960f50',
+    _description: 'UUID of the observation group concept used for each HIV test.',
+  },
+  hivTest1ResultConceptUuid: {
+    _type: Type.String,
+    _default: 'a8999dfe-1350-11df-a1f1-0026b9348838',
+    _description: 'UUID of the HIV Test 1 result concept.',
+  },
+  hivTest2ResultConceptUuid: {
+    _type: Type.String,
+    _default: 'a89c4f0e-1350-11df-a1f1-0026b9348838',
+    _description: 'UUID of the HIV Test 2 result concept.',
+  },
+  hivTest3ResultConceptUuid: {
+    _type: Type.String,
+    _default: 'eae7ec5d-16f2-4764-bf42-c4924ebcaa24',
+    _description: 'UUID of the HIV Test 3 result concept for the positive-branch algorithm.',
+  },
+  hivTest3AlternateResultConceptUuid: {
+    _type: Type.String,
+    _default: 'a89c4f0e-1350-11df-a1f1-0026b9348838',
+    _description: 'UUID of the HIV Test 3 result concept for the negative-branch algorithm.',
+  },
 };
 
 export type Config = {
@@ -127,4 +163,11 @@ export type Config = {
   serviceUuid: string;
   enableOdooBilling: boolean;
   blockedPaymentModes: Array<string>;
+  hivInconclusiveAnswerUuid: string;
+  hivTestSetConceptUuid: string;
+  hivTestGroupConceptUuid: string;
+  hivTest1ResultConceptUuid: string;
+  hivTest2ResultConceptUuid: string;
+  hivTest3ResultConceptUuid: string;
+  hivTest3AlternateResultConceptUuid: string;
 };

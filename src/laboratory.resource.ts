@@ -23,6 +23,7 @@ import type {
 import { type Config } from './config-schema';
 import { getEtlBaseUrl } from './utils/utils';
 import { getResultObservationUuids } from './lab-results/observation-status.utils';
+import { getAutoRetestMarkers, AUTO_RETEST_MARKER } from './lab-tabs/modals/auto-retest.utils';
 
 const useLabOrdersDefaultParams: UseLabOrdersParams = {
   status: null,
@@ -172,14 +173,14 @@ export const usePatientOrders = (order: Order) => {
     };
   }>(
     patientUuid && visitUuid && conceptUuids
-      ? `${restBaseUrl}/order?patient=${patientUuid}&concept=${conceptUuids}&v=${retestOrderRepresentation}`
+      ? `${restBaseUrl}/order?patient=${patientUuid}&concept=${conceptUuids}&includeAll=true&v=${retestOrderRepresentation}`
       : null,
     openmrsFetch,
   );
 
   const filteredOrders = orders?.data?.results?.filter((patientOrder) => {
     const patientOrderEncounter = patientOrder.encounter as RetestOrder['encounter'];
-    return patientOrderEncounter?.visit?.uuid === visitUuid;
+    return patientOrderEncounter?.uuid === encounterUuid || patientOrderEncounter?.visit?.uuid === visitUuid;
   });
 
   return {
@@ -194,8 +195,10 @@ export async function createOrResumeHivRetest(
   laboratoryOrderTypeUuid: string,
   abortController: AbortController,
 ): Promise<void> {
-  const marker = `[AUTO-HIV-RETEST originalOrder=${originalOrder.uuid}]`;
-  const existingRetest = visitOrders.find((candidate) => candidate.commentToFulfiller?.includes(marker));
+  const markers = getAutoRetestMarkers(originalOrder.uuid);
+  const existingRetest = visitOrders.find((candidate) =>
+    markers.some((marker) => candidate.commentToFulfiller?.includes(marker)),
+  );
   let retest = existingRetest;
 
   if (!retest) {
@@ -223,8 +226,8 @@ export async function createOrResumeHivRetest(
         patient: originalOrder.patient.uuid,
         concept: originalOrder.concept.uuid,
         orderer: originalOrder.orderer?.uuid,
-        commentToFulfiller: marker,
-        instructions: marker,
+        commentToFulfiller: `[${AUTO_RETEST_MARKER} originalOrder=${originalOrder.uuid}]`,
+        instructions: `[${AUTO_RETEST_MARKER} originalOrder=${originalOrder.uuid}]`,
         fulfillerStatus: 'IN_PROGRESS',
       },
     });
@@ -408,6 +411,7 @@ export function useCompletedLabResultsArray(order: Order) {
   return {
     isLoading: isLoadingEncounter || isLoadingObs,
     completeLabResults: observations,
+    encounterObservations: encounter?.obs ?? [],
     mutate: () => {
       mutateLabOrders();
       mutateObs();

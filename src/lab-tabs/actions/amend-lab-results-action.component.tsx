@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@carbon/react';
 import { showModal, type Order } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
+import { HIV_TEST_SET_CONCEPT_UUID } from '../../lab-results/hiv-lab-results.utils';
 import styles from './actions.scss';
 
 interface AmendLabResultsActionMenuProps {
@@ -22,7 +23,10 @@ const AmendLabResultsAction: React.FC<AmendLabResultsActionMenuProps> = ({ order
       closeModal: () => dispose(),
       patient: editableOrders[0]?.patient,
       orders: editableOrders.map((o) => ({ ...o, fulfillerStatus: 'COMPLETED' })),
-      workspaceName: 'lab-app-test-results-form-workspace',
+      workspaceName:
+        order.concept.uuid === HIV_TEST_SET_CONCEPT_UUID
+          ? 'lab-app-hiv-results-form-workspace'
+          : 'lab-app-test-results-form-workspace',
     });
   };
 
