@@ -67,7 +67,7 @@ jobs:
         run: |
           CURRENT_VERSION=$(node -e "console.log(require('./package.json').version)")
           NEXT_VERSION="${CURRENT_VERSION}-next.${{ github.run_number }}"
-          yarn version $NEXT_VERSION --immediate
+          yarn version "$NEXT_VERSION" --immediate
           echo "Publishing version: $NEXT_VERSION"
 
       - name: 🏗️ Build
@@ -88,6 +88,8 @@ jobs:
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 🛠️ Setup Node.js
         uses: actions/setup-node@v4
@@ -102,7 +104,7 @@ jobs:
         run: |
           RELEASE_VERSION=${{ github.ref_name }}
           RELEASE_VERSION=${RELEASE_VERSION#v}
-          yarn version $RELEASE_VERSION --immediate
+          yarn version "$RELEASE_VERSION" --immediate
           echo "Publishing release version: $RELEASE_VERSION"
 
       - name: 🏗️ Build
