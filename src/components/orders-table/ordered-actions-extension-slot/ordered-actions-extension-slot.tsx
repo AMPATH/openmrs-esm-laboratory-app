@@ -1,7 +1,7 @@
 import { ExtensionSlot, useConfig } from '@openmrs/esm-framework';
 import { type BillInvoice, type BillStatus, type Order } from '../../../types';
 import React, { useMemo } from 'react';
-import { useInvalidateBills, useInvalidateOrderBill, useOdooBills, useOrderBill } from '../../../bill/bill.resource';
+import { useInvalidateBills, useOdooBills, useOrderBill } from '../../../bill/bill.resource';
 import { type Config } from '../../../config-schema';
 import { InlineLoading } from '@carbon/react';
 import styles from './ordered-actions-extension-slot.scss';
@@ -23,14 +23,12 @@ const OrderedActionsExtensionSlot: React.FC<OrderedActionsExtensionSlotProps> = 
   isLoadingPreauthRequests,
 }) => {
   const invalidateBills = useInvalidateBills(order?.patient?.uuid);
-  const invalidateOrderBill = useInvalidateOrderBill(order?.orderNumber);
   const { enableOdooBilling, blockedPaymentModes } = useConfig<Config>();
   const { orderBill, isLoadingOrderBill } = useOrderBill(order?.orderNumber);
   const { odooBills, isLoadingOdooBills } = useOdooBills(order?.patient?.uuid, enableOdooBilling);
 
   const mutated = () => {
     invalidateBills();
-    invalidateOrderBill();
   };
 
   const status = useMemo<BillStatus>(() => {
