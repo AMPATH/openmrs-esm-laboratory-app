@@ -34,6 +34,7 @@ import ListOrderDetails from './list-order-details.component';
 import { urgencyTagType, formatUrgencyLabel, urgencyPriority, getPatientIdentifier } from '../../utils';
 import styles from './orders-data-table.scss';
 import PriorityTag from './priority-tag.component';
+import { HIV_TEST_SET_CONCEPT_UUID } from '../../lab-results/hiv-lab-results.utils';
 
 const labTableColumnSpec = {
   name: {
@@ -266,7 +267,10 @@ const OrdersDataTable: React.FC<OrdersDataTableProps> = (props) => {
       orders: completedOrders,
       closeModal: () => dispose(),
       patient: completedOrders[0]?.patient,
-      workspaceName: 'lab-app-test-results-form-workspace',
+      workspaceName:
+        completedOrders[0]?.concept?.uuid === HIV_TEST_SET_CONCEPT_UUID
+          ? 'lab-app-hiv-results-form-workspace'
+          : 'lab-app-test-results-form-workspace',
     });
   };
 

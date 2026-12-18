@@ -5,12 +5,13 @@ import {
   Button,
   Form,
   InlineLoading,
+  InlineNotification,
   NumberInput,
   Select,
   SelectItem,
   TextInput,
 } from '@carbon/react';
-import { type Control, Controller, useForm } from 'react-hook-form';
+import { type Control, Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import {
@@ -34,6 +35,14 @@ import {
 } from '../laboratory.resource';
 import type { LabOrderConcept, Observation, ObservationValue } from '../types';
 import { createLabResultObservation, type LabResultFormValues } from './lab-results-form.utils';
+import {
+  HIV_RESULT_CONCEPT_UUIDS,
+  HIV_TEST_CONCEPT_UUIDS,
+  HIV_TEST_SET_CONCEPT_UUID,
+  calculateHivFinalResult,
+  createHivLabResultObservation,
+  type HivLabResultFormValues,
+} from './hiv-lab-results.utils';
 import styles from './lab-results-form.scss';
 
 type FormValues = LabResultFormValues;
@@ -198,7 +207,8 @@ const LabResultsFormWorkspace: React.FC<Workspace2DefinitionProps<LabResultsForm
       return;
     }
 
-    const obs = createLabResultObservation(concept, values, order);
+    const obsDatetime = new Date().toISOString();
+    const obs = createLabResultObservation(concept, values, order, obsDatetime);
     if (!obs) return;
 
     setIsSubmitting(true);

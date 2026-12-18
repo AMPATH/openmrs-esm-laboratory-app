@@ -1,7 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, InlineNotification, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Accordion,
+  AccordionItem,
+  Button,
+  Checkbox,
+  InlineNotification,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from '@carbon/react';
 import {
   ExtensionSlot,
+  formatDate,
   showNotification,
   showSnackbar,
   useAbortController,
@@ -18,7 +28,8 @@ import {
   usePatientOrders,
 } from '../../laboratory.resource';
 import { type Config } from '../../config-schema';
-import { isAutoRetest, isPositiveResult, shouldAutoRetest } from './auto-retest.utils';
+import type { Observation } from '../../types';
+import { canOfferHivRetest, getAutoRetestMarkers, isAutoRetest } from './auto-retest.utils';
 import styles from './approval-lab-results-modal.scss';
 
 interface ApproveLabResultsModal {
@@ -30,44 +41,120 @@ const ApproveLabResultsModal: React.FC<ApproveLabResultsModal> = ({ order, close
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const abortController = useAbortController();
-  const { enableHivAutoRetest, hivAutoRetestConceptUuids, hivPositiveAnswerUuid, laboratoryOrderTypeUuid } =
-    useConfig<Config>();
+  const {
+    enableHivAutoRetest,
+    hivAutoRetestConceptUuids,
+    hivPositiveAnswerUuid,
+    hivInconclusiveAnswerUuid,
+    laboratoryOrderTypeUuid,
+    hivTestSetConceptUuid,
+    hivTestGroupConceptUuid,
+    hivTest1ResultConceptUuid,
+    hivTest2ResultConceptUuid,
+    hivTest3ResultConceptUuid,
+    hivTest3AlternateResultConceptUuid,
+  } = useConfig<Config>();
   const invalidateLabOrders = useInvalidateLabOrders();
-  const { completeLabResults, isLoading } = useCompletedLabResultsArray(order);
+  const { patientOrders, isLoading: isLoadingPatientOrders } = usePatientOrders(order);
+  const { completeLabResults, encounterObservations, isLoading } = useCompletedLabResultsArray(order);
   const [approved, setApproved] = useState(false);
+  const [enrollmentWithinFacility, setEnrollmentWithinFacility] = useState(false);
   const [retestError, setRetestError] = useState<string | null>(null);
   const submissionLock = useRef(false);
 
-  const { patientOrders, isLoading: isLoadingPatientOrders } = usePatientOrders(order);
+  const otherHivOrders = useMemo(() => {
+    const resultsByOrder = new Map<string, { order: Observation['order']; results: Array<Observation> }>();
 
-  const shouldRetest = useMemo(() => {
-    const isPositive = isPositiveResult(completeLabResults, hivPositiveAnswerUuid);
+    encounterObservations.forEach((observation) => {
+      const orderUuid = observation.order?.uuid;
+      if (
+        !orderUuid ||
+        orderUuid === order.uuid ||
+        !hivAutoRetestConceptUuids.includes(observation.concept?.uuid ?? '')
+      ) {
+        return;
+      }
 
-    const isRetest = isAutoRetest(order);
+      const entry = resultsByOrder.get(orderUuid) ?? { order: observation.order, results: [] };
+      entry.results.push(observation);
+      resultsByOrder.set(orderUuid, entry);
+    });
 
-    return isPositive && hivAutoRetestConceptUuids.includes(order.concept?.uuid ?? '') && !isRetest;
-  }, [completeLabResults, hivPositiveAnswerUuid, hivAutoRetestConceptUuids, order]);
+    return [...resultsByOrder.values()].sort((a, b) => {
+      const dateA = a.results[0]?.obsDatetime ? Date.parse(a.results[0].obsDatetime) : Number.MAX_SAFE_INTEGER;
+      const dateB = b.results[0]?.obsDatetime ? Date.parse(b.results[0].obsDatetime) : Number.MAX_SAFE_INTEGER;
+      return dateA - dateB;
+    });
+  }, [encounterObservations, hivAutoRetestConceptUuids, order.uuid]);
+
+  const canOfferRetest = useMemo(
+    () =>
+      canOfferHivRetest(order, completeLabResults, {
+        enableHivAutoRetest,
+        hivAutoRetestConceptUuids,
+        hivPositiveAnswerUuid,
+        hivInconclusiveAnswerUuid,
+        hivTestSetConceptUuid,
+        hivTestGroupConceptUuid,
+        hivTest1ResultConceptUuid,
+        hivTest2ResultConceptUuid,
+        hivTest3ResultConceptUuid,
+        hivTest3AlternateResultConceptUuid,
+      }),
+    [
+      completeLabResults,
+      enableHivAutoRetest,
+      hivAutoRetestConceptUuids,
+      hivPositiveAnswerUuid,
+      hivInconclusiveAnswerUuid,
+      order,
+      hivTestSetConceptUuid,
+      hivTestGroupConceptUuid,
+      hivTest1ResultConceptUuid,
+      hivTest2ResultConceptUuid,
+      hivTest3ResultConceptUuid,
+      hivTest3AlternateResultConceptUuid,
+    ],
+  );
+  const canDisplayRetestControl =
+    enableHivAutoRetest &&
+    hivAutoRetestConceptUuids.includes(order.concept?.uuid ?? '') &&
+    !isAutoRetest(order) &&
+    canOfferRetest;
 
   const createRetest = async () => {
+    if (!canOfferRetest) return false;
+
     const visitOrders = patientOrders ?? [];
-    const marker = `[AUTO-HIV-RETEST originalOrder=${order.uuid}]`;
-    const existingRetest = visitOrders.find((candidate) => candidate.commentToFulfiller?.includes(marker));
+    const markers = getAutoRetestMarkers(order.uuid);
+    const existingRetest = visitOrders.find((candidate) =>
+      markers.some((marker) => candidate.commentToFulfiller?.includes(marker)),
+    );
     if (existingRetest) {
       await createOrResumeHivRetest(order, visitOrders, laboratoryOrderTypeUuid, abortController);
       invalidateLabOrders();
       return true;
     }
 
-    const shouldCreate = shouldRetest;
-    if (shouldCreate) {
-      await createOrResumeHivRetest(order, visitOrders, laboratoryOrderTypeUuid, abortController);
-    }
+    await createOrResumeHivRetest(order, visitOrders, laboratoryOrderTypeUuid, abortController);
     invalidateLabOrders();
-    return shouldCreate;
+    return true;
   };
 
-  const handleApproval = async () => {
+  const handleApproval = async (orderRetest = false) => {
     if (submissionLock.current) return;
+    if (orderRetest && !canOfferRetest) {
+      showNotification({
+        title: t('hivRetestNotEligible', 'Retest not available'),
+        kind: 'error',
+        critical: false,
+        description: t(
+          'hivRetestRequiresThreePositiveResults',
+          'A re-order requires positive results for Test One, Test Two, and Test Three.',
+        ),
+      });
+      return;
+    }
     if (isLoading || completeLabResults.length === 0) {
       showNotification({
         title: t('cannotApproveResults', 'Cannot approve results'),
@@ -82,11 +169,12 @@ const ApproveLabResultsModal: React.FC<ApproveLabResultsModal> = ({ order, close
     setIsSubmitting(true);
     try {
       if (!approved) {
-        await updateObservationAndOrder(order, 'FINAL', 'COMPLETED', abortController, completeLabResults);
+        const observationStatus = orderRetest ? 'PRELIMINARY' : 'FINAL';
+        await updateObservationAndOrder(order, observationStatus, 'COMPLETED', abortController, completeLabResults);
         setApproved(true);
       }
 
-      if (shouldRetest) {
+      if (orderRetest) {
         try {
           const created = await createRetest();
           if (created) {
@@ -118,7 +206,12 @@ const ApproveLabResultsModal: React.FC<ApproveLabResultsModal> = ({ order, close
         isLowContrast: true,
         title: t('resultsApproved', 'Results Approved'),
         kind: 'success',
-        subtitle: t('labResultsApprovedSuccessfully', 'Lab results have been successfully approved and finalized'),
+        subtitle: orderRetest
+          ? t(
+              'labResultsApprovedWithRetest',
+              'The order is complete, results remain preliminary, and a retest was ordered.',
+            )
+          : t('labResultsApprovedSuccessfully', 'Lab results have been successfully approved and finalized'),
       });
     } catch (error) {
       showNotification({
@@ -181,23 +274,77 @@ const ApproveLabResultsModal: React.FC<ApproveLabResultsModal> = ({ order, close
     <div className={styles.modalContainer}>
       <ModalHeader closeModal={closeModal} title={t('approveLabResults', 'Approve Lab Results')} />
       <ModalBody className={styles.modalBody}>
-        {shouldRetest && (
+        {/* Temporarily hidden at the user's request; retest eligibility and action remain unchanged.
+        {canOfferRetest && (
           <InlineNotification
             kind="info"
             lowContrast
             hideCloseButton
             title={t(
-              'hivRetestDisclaimer',
-              'A positive initial HIV result will create a new retest order on approval.',
+              'hivRetestAvailableNotice',
+              'This result is eligible for another retest. Choose “Approve and order retest” to continue.',
             )}
           />
         )}
-        <p>
-          {t(
-            'approveResultsConfirmationText',
-            'You are about to approve and finalize these lab results. Once approved, the results will be marked as complete and made available to clinicians. Are you sure you want to proceed?',
+        */}
+        {canDisplayRetestControl && (
+          <Checkbox
+            id="enrollment-within-facility"
+            labelText={t('enrollmentWithinFacility', 'Enrollment within facility')}
+            checked={enrollmentWithinFacility}
+            onChange={(_, { checked }) => setEnrollmentWithinFacility(checked)}
+            disabled={approved || isSubmitting}
+          />
+        )}
+        {enrollmentWithinFacility && canDisplayRetestControl && !canOfferRetest && (
+          <InlineNotification
+            kind="info"
+            lowContrast
+            hideCloseButton
+            title={t(
+              'hivRetestRequiresThreePositiveResults',
+              'A re-order requires positive results for all three tests.',
+            )}
+          />
+        )}
+        <section
+          className={styles.previousResults}
+          aria-label={t('previousResultsInVisit', 'Previous results in this visit')}
+        >
+          <h4>{t('previousResultsInVisit', 'Previous results in this visit')}</h4>
+          {!otherHivOrders.length && (
+            <p>{t('noOtherHivResultsInVisit', 'No previous HIV results are available in the current visit.')}</p>
           )}
-        </p>
+          {otherHivOrders.length > 0 && (
+            <Accordion>
+              {otherHivOrders.map(({ order: hivOrder, results }, index) => {
+                const previousOrder: Order = {
+                  ...order,
+                  uuid: hivOrder.uuid,
+                  concept: {
+                    ...order.concept,
+                    uuid: results[0]?.concept.uuid ?? order.concept.uuid,
+                  },
+                  dateActivated: results[0]?.obsDatetime ?? order.dateActivated,
+                };
+
+                return (
+                  <AccordionItem
+                    key={hivOrder.uuid}
+                    open={index === otherHivOrders.length - 1}
+                    title={`${t('hivResultOrderLabel', 'Order {{number}}', { number: index + 1 })}${
+                      results[0]?.obsDatetime ? ` — ${formatObservationDateTime(results[0].obsDatetime)}` : ''
+                    }`}
+                  >
+                    <div className={styles.previousOrderResults}>
+                      <ExtensionSlot state={{ order: previousOrder }} name="completed-lab-order-results-slot-1" />
+                    </div>
+                  </AccordionItem>
+                );
+              })}
+            </Accordion>
+          )}
+        </section>
         {retestError && approved && (
           <InlineNotification
             kind="error"
@@ -220,16 +367,38 @@ const ApproveLabResultsModal: React.FC<ApproveLabResultsModal> = ({ order, close
             {t('retryHivRetest', 'Retry retest creation')}
           </Button>
         )}
-        <Button
-          type="submit"
-          onClick={handleApproval}
-          disabled={isSubmitting || isLoading || isLoadingPatientOrders || completeLabResults.length === 0 || approved}
-        >
-          {t('approveResults', 'Approve Results')}
-        </Button>
+        {enrollmentWithinFacility && canDisplayRetestControl && canOfferRetest && !approved ? (
+          <Button
+            kind="secondary"
+            onClick={() => handleApproval(true)}
+            disabled={isSubmitting || isLoading || isLoadingPatientOrders || completeLabResults.length === 0}
+          >
+            {t('approveAndOrderRetest', 'Approve and Re-order test')}
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            onClick={() => handleApproval(false)}
+            disabled={
+              isSubmitting || isLoading || isLoadingPatientOrders || completeLabResults.length === 0 || approved
+            }
+          >
+            {t('approveResults', 'Approve Results')}
+          </Button>
+        )}
       </ModalFooter>
     </div>
   );
 };
+
+function formatObservationDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return `${formatDate(date)} ${time}`;
+}
 
 export default ApproveLabResultsModal;

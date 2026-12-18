@@ -24,3 +24,11 @@
   color: #da1e28;
   padding: layout.$spacing-05;
 }
+
+.hivTestSection {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+  border: 1px solid #e0e0e0;
+}
